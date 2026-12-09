@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pulse — Analytics Dashboard</title>
+  <style>
+    :root {
+      --bg: #f4f6fb; --surface: #fff; --text: #182033; --muted: #68738a;
+      --line: #e7eaf1; --accent: #635bdb; --accent-light: #efeeff;
+      --green: #16865b; --red: #c34c59; --shadow: 0 8px 28px rgba(25,35,65,.06);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif; background: var(--bg); color: var(--text); }
+    .shell { max-width: 1180px; margin: auto; padding: 34px 22px 48px; }
+    header { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 28px; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 13px; color: white; background: var(--accent); font-weight: 800; font-size: 20px; }
+    h1 { margin: 0; font-size: 23px; letter-spacing: -.6px; }
+    .sub { color: var(--muted); margin: 4px 0 0; font-size: 13px; }
+    .today { color: var(--muted); font-size: 13px; background: var(--surface); border: 1px solid var(--line); padding: 10px 13px; border-radius: 10px; }
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 22px; }
+    .card, .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); }
+    .card { padding: 19px; }
+    .card-label { color: var(--muted); font-size: 13px; }
+    .card-value { font-size: 28px; font-weight: 750; letter-spacing: -.8px; margin: 9px 0 4px; }
+    .card-note { color: var(--green); font-size: 12px; }
+    .panel { padding: 20px; }
+    .panel-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 17px; }
+    h2 { margin: 0; font-size: 17px; }
+    .count { font-size: 12px; color: var(--muted); }
+    .controls { display: grid; grid-template-columns: minmax(190px, 1fr) 190px 190px; gap: 11px; margin-bottom: 16px; }
+    input, select { width: 100%; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; color: var(--text); background: #fff; font: inherit; font-size: 13px; outline: none; }
+    input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-light); }
+    .table-wrap { overflow-x: auto; }
+    table { border-collapse: collapse; width: 100%; min-width: 620px; text-align: left; }
+    th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .7px; font-weight: 650; padding: 12px 10px; border-bottom: 1px solid var(--line); }
+    td { padding: 14px 10px; border-bottom: 1px solid #f0f1f5; font-size: 13px; }
+    tbody tr:last-child td { border-bottom: 0; }
+    .person { display: flex; align-items: center; gap: 10px; font-weight: 650; }
+    .avatar { width: 31px; height: 31px; border-radius: 10px; display: grid; place-items: center; background: var(--accent-light); color: var(--accent); font-size: 11px; font-weight: 750; }
+    .pill { display: inline-block; padding: 5px 9px; border-radius: 20px; background: #f0f2f7; color: #59647a; font-size: 11px; }
+    .amount { font-weight: 700; }
+    .empty { text-align: center; color: var(--muted); padding: 32px; }
+    footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 20px; }
+    @media (max-width: 760px) { .stats { grid-template-columns: repeat(2, 1fr); } .controls { grid-template-columns: 1fr 1fr; } .controls input { grid-column: 1 / -1; } }
+    @media (max-width: 440px) { .shell { padding: 22px 14px 32px; } header { align-items: flex-start; flex-direction: column; } .stats { gap: 10px; } .card { padding: 15px; } .card-value { font-size: 24px; } .panel { padding: 14px; } .controls { grid-template-columns: 1fr; } .controls input { grid-column: auto; } }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div class="brand">
+        <div class="logo">P</div>
+        <div><h1>Pulse Dashboard</h1><p class="sub">A simple overview of your business activity</p></div>
+      </div>
+      <div class="today" id="today"></div>
+    </header>
+
+    <section class="stats" aria-label="Dashboard statistics">
+      <article class="card"><div class="card-label">Total records</div><div class="card-value" id="totalRecords">0</div><div class="card-note">Matching current filters</div></article>
+      <article class="card"><div class="card-label">Total revenue</div><div class="card-value" id="totalRevenue">₹0</div><div class="card-note">From visible records</div></article>
+      <article class="card"><div class="card-label">Average order</div><div class="card-value" id="averageOrder">₹0</div><div class="card-note">Average value per record</div></article>
+      <article class="card"><div class="card-label">Categories</div><div class="card-value" id="categoryCount">0</div><div class="card-note">In current results</div></article>
+    </section>
+
+    <section class="panel">
+      <div class="panel-top">
+        <h2>Recent activity</h2>
+        <span class="count" id="resultCount" aria-live="polite">0 results</span>
+      </div>
+      <div class="controls">
+        <input id="searchInput" type="search" placeholder="Search name or category..." aria-label="Search records">
+        <select id="categoryFilter" aria-label="Filter by category"><option value="all">All categories</option></select>
+        <select id="sortSelect" aria-label="Sort records">
+          <option value="newest">Newest first</option>
+          <option value="oldest">Oldest first</option>
+          <option value="name">Name: A to Z</option>
+          <option value="high">Amount: high to low</option>
+          <option value="low">Amount: low to high</option>
+        </select>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Customer</th><th>Category</th><th>Date</th><th>Amount</th><th>Status</th></tr></thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+    </section>
+    <footer>Built with HTML, CSS and Vanilla JavaScript · No libraries required</footer>
+  </main>
+
+  <script>
+    // Sample data: edit these records to customize your dashboard.
+    const records = [
+      { id: 1, name: "Aarav Sharma", category: "Electronics", date: "2026-12-08", amount: 12999, status: "Completed" },
+      { id: 2, name: "Meera Patel", category: "Fashion", date: "2026-12-07", amount: 2499, status: "Pending" },
+      { id: 3, name: "Kabir Verma", category: "Home", date: "2026-12-06", amount: 5600, status: "Completed" },
+      { id: 4, name: "Ananya Singh", category: "Electronics", date: "2026-12-05", amount: 18999, status: "Completed" },
+      { id: 5, name: "Ishaan Gupta", category: "Books", date: "2026-12-04", amount: 850, status: "Cancelled" },
+      { id: 6, name: "Diya Nair", category: "Fashion", date: "2026-12-03", amount: 3299, status: "Pending" },
+      { id: 7, name: "Reyansh Joshi", category: "Books", date: "2026-12-02", amount: 1450, status: "Completed" },
+      { id: 8, name: "Sara Khan", category: "Home", date: "2026-12-01", amount: 7200, status: "Completed" },
+      { id: 9, name: "Vivaan Das", category: "Electronics", date: "2026-11-29", amount: 8999, status: "Pending" },
+      { id: 10, name: "Myra Rao", category: "Fashion", date: "2026-11-27", amount: 1799, status: "Completed" }
+    ];
+
+    const searchInput = document.querySelector("#searchInput");
+    const categoryFilter = document.querySelector("#categoryFilter");
+    const sortSelect = document.querySelector("#sortSelect");
+    const tableBody = document.querySelector("#tableBody");
+    const money = value => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(value);
+
+    // Populate category options from the data, so new categories appear automatically.
+    [...new Set(records.map(record => record.category))].sort().forEach(category => {
+      const option = document.createElement("option");
+      option.value = category;
+      option.textContent = category;
+      categoryFilter.append(option);
+    });
+
+    function getVisibleRecords() {
+      const term = searchInput.value.trim().toLowerCase();
+      const category = categoryFilter.value;
+      const sort = sortSelect.value;
+
+      const filtered = records.filter(record => {
+        const matchesSearch = record.name.toLowerCase().includes(term) || record.category.toLowerCase().includes(term);
+        const matchesCategory = category === "all" || record.category === category;
+        return matchesSearch && matchesCategory;
+      });
+
+      return filtered.sort((a, b) => {
+        if (sort === "oldest") return new Date(a.date) - new Date(b.date);
+        if (sort === "name") return a.name.localeCompare(b.name);
+        if (sort === "high") return b.amount - a.amount;
+        if (sort === "low") return a.amount - b.amount;
+        return new Date(b.date) - new Date(a.date);
+      });
+    }
+
+    function renderDashboard() {
+      const visible = getVisibleRecords();
+      const total = visible.reduce((sum, record) => sum + record.amount, 0);
+      const categories = new Set(visible.map(record => record.category));
+
+      document.querySelector("#totalRecords").textContent = visible.length;
+      document.querySelector("#totalRevenue").textContent = money(total);
+      document.querySelector("#averageOrder").textContent = money(visible.length ? Math.round(total / visible.length) : 0);
+      document.querySelector("#categoryCount").textContent = categories.size;
+      document.querySelector("#resultCount").textContent = `${visible.length} ${visible.length === 1 ? "result" : "results"}`;
+
+      tableBody.replaceChildren();
+      if (visible.length === 0) {
+        const row = document.createElement("tr");
+        const cell = document.createElement("td");
+        cell.colSpan = 5;
+        cell.className = "empty";
+        cell.textContent = "No records found. Try changing your search or filters.";
+        row.append(cell);
+        tableBody.append(row);
+        return;
+      }
+
+      visible.forEach(record => {
+        const row = document.createElement("tr");
+        const customer = document.createElement("td");
+        const person = document.createElement("div");
+        person.className = "person";
+        const avatar = document.createElement("span");
+        avatar.className = "avatar";
+        avatar.textContent = record.name.split(" ").map(part => part[0]).slice(0, 2).join("");
+        const name = document.createElement("span");
+        name.textContent = record.name;
+        person.append(avatar, name);
+        customer.append(person);
+
+        const category = document.createElement("td");
+        const pill = document.createElement("span");
+        pill.className = "pill";
+        pill.textContent = record.category;
+        category.append(pill);
+
+        const date = document.createElement("td");
+        date.textContent = new Date(record.date + "T00:00:00").toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+
+        const amount = document.createElement("td");
+        amount.className = "amount";
+        amount.textContent = money(record.amount);
+
+        const status = document.createElement("td");
+        const statusPill = document.createElement("span");
+        statusPill.className = "pill";
+        statusPill.textContent = record.status;
+        status.append(statusPill);
+
+        row.append(customer, category, date, amount, status);
+        tableBody.append(row);
+      });
+    }
+
+    // Re-render immediately whenever the user changes a control.
+    searchInput.addEventListener("input", renderDashboard);
+    categoryFilter.addEventListener("change", renderDashboard);
+    sortSelect.addEventListener("change", renderDashboard);
+
+    document.querySelector("#today").textContent = new Date().toLocaleDateString("en-IN", {
+      weekday: "short", day: "numeric", month: "short", year: "numeric"
+    });
+    renderDashboard();
+  </script>
+</body>
+</html>
